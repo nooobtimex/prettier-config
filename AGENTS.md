@@ -73,15 +73,17 @@ never here. The repo-specific half is the rest of this section.
 - **Context costs money on every turn.** One task per session; start a fresh one for unrelated work and compact
   at a natural break. Plan first only for multi-file work, then go. Choose the model and effort at the start —
   switching mid-session drops the prompt cache.
-- **Delegate only what would flood the context:** a wide search, long logs, a test run. Read known files
-  yourself, never fan out parallel agents to write code, and give every subagent a `model:` that fits the job
-  (`update-docs` §6).
+- **Who writes the code, and on which model:** the global `nooobtimex-route` skill — the main session on
+  Sonnet orchestrates, agy writes the code (small tasks included; a Sonnet subagent only as a fallback), and
+  every diff is reviewed by someone other than its coder. Send what would flood the context (a wide search, long logs, a test run) to
+  a subagent, read known files yourself, and give every subagent a `model:` that fits the job (`update-docs`
+  §6).
 - **Ports are five digits and unique across every repo:** `RRSWW` is the repo (`RR`, handed out by the repo-kit
   repo), the service (`S`, with `8` kept for test runs) and the worktree (`WW`, `00` for the main checkout). A
   deployed service uses the same number for its `PORT` and its domain's target port. This repo's numbers are in
   its `AGENTS.md`.
 
-<!-- repo-kit: version=2026.11.17 hash=7fb9e3c5777d -->
+<!-- repo-kit: version=2026.12.18 hash=2142742e9786 -->
 
 ## Read before you edit
 
