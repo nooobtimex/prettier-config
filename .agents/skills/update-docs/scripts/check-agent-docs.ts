@@ -8,7 +8,8 @@
  * folder, every description carries a "Use when" trigger, links and `@imports` resolve, bundled files are
  * reachable from their skill, retired per-tool files are gone, no symlink is broken, the repo-kit core
  * (the delivery block in AGENTS.md, the update-docs skill and every shared area skill the repo opted into)
- * is unedited, and package.json wires the gate.
+ * is unedited, and package.json wires the gate. Beyond the docs it holds two toolchain rules: every Bun pin
+ * matches `packageManager`, and GitHub workflows pin third-party actions and keep a least-privilege token.
  *
  *   bun .agents/skills/update-docs/scripts/check-agent-docs.ts          check the repo in the cwd
  *   bun <kit>/payload/agents/skills/update-docs/scripts/check-agent-docs.ts --root <repo>
@@ -681,7 +682,92 @@ export const check = (root: string, bundle = bundleAgentsDir()): Result => {
 		if (!scripts.gate?.includes('check:agents')) err(pkgPath, 1, 'add a "gate" script that ends with "bun run check:agents"')
 	}
 
+	checkBunPins(root, files, err)
+	checkWorkflows(root, err)
+
 	return { errors, notes }
+}
+
+type Report = (file: string, line: number, msg: string) => void
+
+const lineAt = (text: string, index: number) => text.slice(0, index).split('\n').length
+
+const githubYaml = (root: string): string[] =>
+	fs.existsSync(path.join(root, '.github'))
+		? [...new Glob('{workflows,actions}/**/*.{yml,yaml}').scanSync({ cwd: path.join(root, '.github') })].map(f => `.github/${f}`)
+		: []
+
+/** Where a file other than package.json names a Bun release; each pattern captures the version. */
+const BUN_PINS: { files: RegExp; patterns: RegExp[] }[] = [
+	{ files: /(^|\/)\.tool-versions$/, patterns: [/^bun[ \t]+(\S+)/gm] },
+	{ files: /(^|\/)([^/]+\.)?Dockerfile(\.[^/]+)?$/, patterns: [/oven\/bun:([^\s@'"]+)/g] },
+	{
+		files: /^\.github\//,
+		patterns: [/bun-version:[ \t]*['"]?([^'"\s#]+)/g, /bun-version:[ \t]*\n(?:[ \t]+(?!default:)[\w-]+:.*\n)*[ \t]+default:[ \t]*['"]?([^'"\s#]+)/g],
+	},
+]
+
+/** Every place that names Bun agrees with the root `packageManager`. A repo without a `bun@` pin is not checked. */
+const checkBunPins = (root: string, files: string[], err: Report) => {
+	const manifest = (file: string) => JSON.parse(fs.readFileSync(file, 'utf8'))
+	const rootPkg = path.join(root, 'package.json')
+	if (!fs.existsSync(rootPkg)) return
+	const pinned = /^bun@(\d+\.\d+\.\d+)/.exec(manifest(rootPkg).packageManager ?? '')?.[1]
+	if (!pinned) return
+	const differs = (file: string, line: number, what: string, version: string) =>
+		err(file, line, `${what} names Bun ${version}, packageManager pins ${pinned} — move every Bun pin together`)
+
+	for (const rel of new Set([...files, ...githubYaml(root), '.tool-versions'])) {
+		const file = path.join(root, rel)
+		if (!fs.existsSync(file)) continue
+		if (path.basename(rel) === 'package.json') {
+			const pkg = manifest(file)
+			const named: [string, string | undefined][] = [
+				['packageManager', /^bun@([^+]+)/.exec(pkg.packageManager ?? '')?.[1]],
+				['engines.bun', pkg.engines?.bun],
+				['@types/bun', pkg.devDependencies?.['@types/bun'] ?? pkg.dependencies?.['@types/bun']],
+			]
+			for (const [what, version] of named)
+				if (version && version !== pinned && !/^(catalog|workspace):/.test(version)) differs(file, 1, what, version)
+			continue
+		}
+		const source = BUN_PINS.find(pin => pin.files.test(rel))
+		if (!source) continue
+		const text = fs.readFileSync(file, 'utf8')
+		for (const pattern of source.patterns)
+			for (const match of text.matchAll(pattern)) {
+				const version = match[1]!
+				if (version.includes('$')) continue
+				// A Docker tag carries its variant after the release: 1.4.5-slim.
+				if (version.split('-')[0] !== pinned) differs(file, lineAt(text, match.index), 'this pin', version)
+			}
+	}
+}
+
+/** A `ref:` or `repository:` that checks out a pull request's own code. */
+const PR_HEAD_CHECKOUT = /^[ \t]*(?:ref|repository):.*(?:github\.event\.(?:pull_request|workflow_run)\.head|github\.head_ref|refs\/pull\/)/gm
+
+/** Third-party actions pinned to a commit, a least-privilege token, and no privileged run of a pull request's code. */
+const checkWorkflows = (root: string, err: Report) => {
+	for (const rel of githubYaml(root)) {
+		const file = path.join(root, rel)
+		// Comments are blanked, not removed, so line numbers survive.
+		const text = fs.readFileSync(file, 'utf8').replace(/^[ \t]*#.*$/gm, '')
+		const at = (match: RegExpMatchArray) => lineAt(text, match.index!)
+
+		for (const match of text.matchAll(/^[ \t]*(?:-[ \t]+)?uses:[ \t]*['"]?([^'"\s#]+)/gm)) {
+			const uses = match[1]!
+			if (/^(\.\/|actions\/|docker:\/\/)/.test(uses)) continue
+			if (!/@[0-9a-f]{40}$/.test(uses)) err(file, at(match), `${uses}: pin a third-party action to its full commit SHA`)
+		}
+
+		if (!rel.startsWith('.github/workflows/')) continue
+		if (!/^permissions:/m.test(text)) err(file, 1, 'add a top-level permissions: block (start from contents: read)')
+		for (const match of text.matchAll(/permissions:[ \t]*['"]?write-all/g)) err(file, at(match), 'permissions: write-all grants every scope')
+		if (/\b(pull_request_target|workflow_run)\b/.test(text))
+			for (const match of text.matchAll(PR_HEAD_CHECKOUT))
+				err(file, at(match), 'a privileged trigger (pull_request_target, workflow_run) must not check out the pull request’s code')
+	}
 }
 
 /** Every entry under a folder (worktrees skipped), symlinks reported rather than followed. */

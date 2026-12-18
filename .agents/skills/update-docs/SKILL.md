@@ -134,8 +134,8 @@ Measure against §2 (`wc -c AGENTS.md .agents/skills/*/SKILL.md`); move table-he
 bun run check:agents
 ```
 
-[`scripts/check-agent-docs.ts`](scripts/check-agent-docs.ts) checks everything in §2–§6 that a script can: the
-AGENTS.md skeleton and budgets, shims, skills and symlinks, frontmatter, links, retired files and the stamped core.
+[`scripts/check-agent-docs.ts`](scripts/check-agent-docs.ts) checks everything in §2–§6 that a script can (skeleton, budgets,
+shims, skills, frontmatter, links, retired files, the stamped core), plus Bun pins and GitHub workflow hardening.
 
 ## 10. Checklist
 
@@ -146,4 +146,4 @@ AGENTS.md skeleton and budgets, shims, skills and symlinks, frontmatter, links, 
 - [ ] `AGENTS.md` links the new or renamed skill; its `.claude/skills` symlink exists
 - [ ] `bun run check:agents` clean
 
-<!-- repo-kit: version=2026.11.17 hash=0ddfccda60d7 -->
+<!-- repo-kit: version=2026.12.04 hash=fe608add346d -->

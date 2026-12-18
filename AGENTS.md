@@ -59,8 +59,8 @@ never here. The repo-specific half is the rest of this section.
 
 - **Bun for JS and TS:** `bun install` and `bun run …`; never npm, yarn or pnpm. A project in another language
   uses the toolchain its own `AGENTS.md` names, through the root `package.json` scripts.
-- **Never push without asking.** Work on a branch (`feat/*`, `fix/*`, `chore/*`), never straight on the base
-  branch; open a PR only when Kwan asks.
+- **Plans, branches and pushes:** the global `nooobtimex-route` skill — push only when Kwan asks, and which
+  branch each repo ships from; this repo's own branch is in the rest of this section.
 - **Run `bun run gate` before committing.** It chains the repo's lint, test and build with
   `bun run check:agents`. Read the diff and the test counts, not only the exit code.
 - **Split commits by concern, fundamental first:** core change → infra/Docker → CI → tooling → docs.
@@ -71,19 +71,18 @@ never here. The repo-specific half is the rest of this section.
   first.
 - **Never read, print or copy `.env*`, keys, tokens or credentials.**
 - **Context costs money on every turn.** One task per session; start a fresh one for unrelated work and compact
-  at a natural break. Plan first only for multi-file work, then go. Choose the model and effort at the start —
-  switching mid-session drops the prompt cache.
+  at a natural break. Choose the model and effort at the start — switching mid-session drops the prompt cache.
 - **Who writes the code, and on which model:** the global `nooobtimex-route` skill — the main session on
   Sonnet orchestrates, agy writes the code (small tasks included; a Sonnet subagent only as a fallback), and
-  every diff is reviewed by someone other than its coder. Send what would flood the context (a wide search, long logs, a test run) to
-  a subagent, read known files yourself, and give every subagent a `model:` that fits the job (`update-docs`
-  §6).
+  every diff is reviewed by someone other than its coder. Send what would flood the context (a wide search,
+  long logs, a test run) to agy (`bridge ask`) or a subagent, read known files yourself, and give every subagent
+  a `model:` that fits the job (`update-docs` §6).
 - **Ports are five digits and unique across every repo:** `RRSWW` is the repo (`RR`, handed out by the repo-kit
   repo), the service (`S`, with `8` kept for test runs) and the worktree (`WW`, `00` for the main checkout). A
   deployed service uses the same number for its `PORT` and its domain's target port. This repo's numbers are in
   its `AGENTS.md`.
 
-<!-- repo-kit: version=2026.12.18 hash=2142742e9786 -->
+<!-- repo-kit: version=2026.12.18 hash=5ddf3042a85b -->
 
 ## Read before you edit
 
